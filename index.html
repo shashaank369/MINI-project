@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manuscript Digitizer — Sanskrit & Telugu OCR</title>
+  <meta name="description"
+    content="Digitize Sanskrit and Telugu manuscripts with OCR, translation, and transliteration.">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --bg: #1a1208;
+      --surface: #1e1610;
+      --card: rgba(30, 22, 14, .85);
+      --border: #4a3828;
+      --accent: #d4a054;
+      --accent2: #e8c48a;
+      --accent-glow: rgba(212, 160, 84, .25);
+      --teal: #c8a46e;
+      --amber: #fbbf24;
+      --rose: #e07850;
+      --text: #f0e6d6;
+      --text2: #c4a882;
+      --text3: #8a7260;
+      --radius: 16px;
+      --transition: .3s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    html {
+      scroll-behavior: smooth
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      background-image: url("{{ url_for('static', filename='bg.jpg') }}");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 10, 5, .65);
+      pointer-events: none;
+      z-index: 0
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      position: relative;
+      z-index: 1
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 3rem 0 2.5rem
+    }
+
+    .header__icon {
+      font-size: 2.8rem;
+      margin-bottom: .8rem;
+      display: block;
+      animation: float 3s ease-in-out infinite
+    }
+
+    @keyframes float {
+
+      0%,
+      100% {
+        transform: translateY(0)
+      }
+
+      50% {
+        transform: translateY(-8px)
+      }
+    }
+
+    .header h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #e8c48a, #d4a054, #c8a46e);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+      letter-spacing: -.5px
+    }
+
+    .header p {
+      color: var(--text2);
+      margin-top: .5rem;
+      font-size: 1rem;
+      font-weight: 300
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+      transition: var(--transition)
+    }
+
+    .card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 30px var(--accent-glow)
+    }
+
+    .card__title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: .6rem
+    }
+
+    .card__title span {
+      font-size: 1.3rem
+    }
+
+    /* Upload Zone */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+      position: relative
+    }
+
+    .upload-zone:hover,
+    .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(124, 92, 245, .05)
+    }
+
+    .upload-zone__icon {
+      font-size: 3rem;
+      margin-bottom: .8rem;
+      display: block
+    }
+
+    .upload-zone__text {
+      color: var(--text2);
+      font-size: .95rem
+    }
+
+    .upload-zone__text strong {
+      color: var(--accent2)
+    }
+
+    .upload-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer
+    }
+
+    .preview-thumb {
+      max-width: 200px;
+      max-height: 160px;
+      border-radius: 12px;
+      margin-top: 1rem;
+      border: 2px solid var(--border);
+      display: none
+    }
+
+    /* Controls Row */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem
+    }
+
+    @media(max-width:600px) {
+      .controls {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .form-group label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: .5rem
+    }
+
+    .form-group select {
+      width: 100%;
+      padding: .75rem 1rem;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: .95rem;
+      cursor: pointer;
+      transition: var(--transition);
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%239898b0' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 1rem center
+    }
+
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow)
+    }
+
+    /* Button */
+    .btn-process {
+      width: 100%;
+      padding: 1rem;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #b8860b, #8b6914, #6b4400);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden
+    }
+
+    .btn-process:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px var(--accent-glow)
+    }
+
+    .btn-process:active {
+      transform: translateY(0)
+    }
+
+    .btn-process:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+      transform: none
+    }
+
+    /* Spinner Overlay */
+    .spinner-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 15, .85);
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 1.2rem
+    }
+
+    .spinner-overlay.active {
+      display: flex
+    }
+
+    .spinner {
+      width: 56px;
+      height: 56px;
+      border: 4px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    .spinner-overlay p {
+      color: var(--text2);
+      font-size: 1rem;
+      font-weight: 400
+    }
+
+    /* Results */
+    #results {
+      display: none
+    }
+
+    .images-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.2rem;
+      margin-bottom: 1.5rem
+    }
+
+    .images-row.three-col {
+      grid-template-columns: 1fr 1fr 1fr
+    }
+
+    @media(max-width:900px) {
+      .images-row.three-col {
+        grid-template-columns: 1fr
+      }
+    }
+
+    @media(max-width:640px) {
+      .images-row {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .bin-badge {
+      display: inline-block;
+      font-size: .65rem;
+      font-weight: 700;
+      padding: .2rem .6rem;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(251, 113, 133, .2), rgba(251, 191, 36, .2));
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-left: .5rem;
+      vertical-align: middle;
+    }
+
+    .img-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      text-align: center
+    }
+
+    .img-card img {
+      width: 100%;
+      height: auto;
+      display: block
+    }
+
+    .img-card__label {
+      padding: .7rem;
+      font-size: .8rem;
+      font-weight: 500;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
+
+    .output-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      transition: var(--transition)
+    }
+
+    .output-card:hover {
+      border-color: var(--accent)
+    }
+
+    .output-card__header {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin-bottom: .8rem
+    }
+
+    .output-card__tag {
+      font-size: .7rem;
+      font-weight: 600;
+      padding: .25rem .7rem;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
+
+    .tag-original {
+      background: rgba(212, 160, 84, .15);
+      color: var(--accent2)
+    }
+
+    .tag-translation {
+      background: rgba(200, 164, 110, .15);
+      color: var(--teal)
+    }
+
+    .tag-translit {
+      background: rgba(251, 191, 36, .15);
+      color: var(--amber)
+    }
+
+    .output-card__text {
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Inter', sans-serif
+    }
+
+    /* ---------- TTS Play / Pause Buttons ---------- */
+    .tts-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      margin-left: auto;
+      padding: .35rem .9rem;
+      font-family: inherit;
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: var(--transition);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      white-space: nowrap;
+    }
+
+    .tts-btn:hover {
+      border-color: var(--accent);
+      background: rgba(124, 92, 245, .12);
+      box-shadow: 0 0 16px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    .tts-btn:active {
+      transform: translateY(0);
+    }
+
+    .tts-btn.playing {
+      border-color: var(--rose);
+      background: rgba(251, 113, 133, .12);
+      color: var(--rose);
+      box-shadow: 0 0 16px rgba(251, 113, 133, .2);
+    }
+
+    .tts-btn.playing:hover {
+      background: rgba(251, 113, 133, .2);
+    }
+
+    .tts-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Pulse animation while speaking */
+    @keyframes tts-pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: .5;
+      }
+    }
+
+    .tts-btn.playing svg {
+      animation: tts-pulse 1s ease-in-out infinite;
+    }
+
+    /* Spinner rotation for loading state */
+    @keyframes tts-spin-rotate {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .tts-btn.loading svg.tts-spin {
+      animation: tts-spin-rotate .8s linear infinite;
+    }
+
+    .tts-btn:disabled {
+      opacity: .5;
+      cursor: wait;
+      transform: none;
+    }
+
+    /* ---------- Download Buttons ---------- */
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      padding: .35rem .9rem;
+      font-family: inherit;
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--teal);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: var(--transition);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .dl-btn:hover {
+      border-color: var(--teal);
+      background: rgba(45, 212, 191, .12);
+      box-shadow: 0 0 16px rgba(45, 212, 191, .2);
+      transform: translateY(-1px);
+      color: var(--teal);
+    }
+
+    .dl-btn:active {
+      transform: translateY(0);
+    }
+
+    .dl-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--rose);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      border-radius: 12px;
+      font-size: .9rem;
+      font-weight: 500;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: var(--transition);
+      pointer-events: none
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--text3);
+      font-size: .8rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Spinner Overlay -->
+  <div class="spinner-overlay" id="spinner">
+    <div class="spinner"></div>
+    <p>Processing manuscript…</p>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <span class="header__icon">📜</span>
+      <h1>Anantha Lipi</h1>
+      <p>OCR · Translation · Transliteration for Sanskrit &amp; Telugu</p>
+    </header>
+
+    <!-- Upload Card -->
+    <div class="card" id="uploadCard">
+      <div class="card__title"><span>📤</span> Upload Manuscript Image</div>
+      <div class="upload-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*">
+        <span class="upload-zone__icon">🖼️</span>
+        <p class="upload-zone__text">Drag &amp; drop or <strong>browse</strong> — JPG, PNG, BMP, TIFF</p>
+      </div>
+      <img class="preview-thumb" id="preview" alt="Preview">
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="form-group">
+        <label for="language">Language</label>
+        <select id="language">
+          <option value="telugu">Telugu</option>
+          <option value="sanskrit">Sanskrit (Devanagari)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="textType">Text Type</label>
+        <select id="textType">
+          <option value="printed">Printed / Typeset</option>
+          <option value="handwritten">Handwritten</option>
+          <option value="palm_leaf">🌿 Palm Leaf Manuscript</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Process Button -->
+
+
+    <button class="btn-process" id="processBtn" disabled>⚡ Digitize Manuscript</button>
+
+    <!-- Results Section -->
+
+
+
+    <section id="results">
+      <div class="images-row" id="imagesRow">
+        <div class="img-card">
+          <img id="origImg" alt="Original">
+          <div class="img-card__label">Original</div>
+        </div>
+        <div class="img-card">
+          <img id="procImg" alt="Processed">
+          <div class="img-card__label">Preprocessed</div>
+        </div>
+        <div class="img-card" id="binCard" style="display:none">
+          <img id="binImg" alt="Binarized">
+          <div class="img-card__label">Binarized <span class="bin-badge">Palm Leaf</span></div>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-card__header">
+          <span class="output-card__tag tag-original">Original Text</span>
+          <button class="tts-btn" id="ttsExtracted" title="Listen to extracted text">
+            <svg viewBox="0 0 24 24">
+              <polygon points="5,3 19,12 5,21" />
+            </svg> Play
+          </button>
+          <a class="dl-btn" id="dlExtractedAudio" title="Download audio" style="display:none">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16l-5-5h3V4h4v7h3l-5 5z" />
+              <path d="M5 18h14v2H5z" />
+            </svg> Audio
+          </a>
+          <a class="dl-btn" id="dlExtractedText" title="Download text" style="display:none">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16l-5-5h3V4h4v7h3l-5 5z" />
+              <path d="M5 18h14v2H5z" />
+            </svg> Text
+          </a>
+        </div>
+        <div class="output-card__text" id="extractedText"></div>
+      </div>
+      <div class="output-card">
+        <div class="output-card__header">
+          <span class="output-card__tag tag-translation">English Translation</span>
+          <button class="tts-btn" id="ttsTranslation" title="Listen to translation">
+            <svg viewBox="0 0 24 24">
+              <polygon points="5,3 19,12 5,21" />
+            </svg> Play
+          </button>
+          <a class="dl-btn" id="dlTranslationAudio" title="Download audio" style="display:none">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16l-5-5h3V4h4v7h3l-5 5z" />
+              <path d="M5 18h14v2H5z" />
+            </svg> Audio
+          </a>
+          <a class="dl-btn" id="dlTranslationText" title="Download translation text" style="display:none">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16l-5-5h3V4h4v7h3l-5 5z" />
+              <path d="M5 18h14v2H5z" />
+            </svg> Text
+          </a>
+        </div>
+        <div class="output-card__text" id="translationText"></div>
+      </div>
+      <div class="output-card">
+        <div class="output-card__header">
+          <span class="output-card__tag tag-translit">Transliteration (IAST)</span>
+        </div>
+        <div class="output-card__text" id="translitText"></div>
+      </div>
+    </section>
+
+    <footer class="footer">Manuscript Digitizer &copy; 2026 — SCSVMV</footer>
+  </div>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const fileInput = $('#fileInput');
+    const dropZone = $('#dropZone');
+    const preview = $('#preview');
+    const processBtn = $('#processBtn');
+    const spinner = $('#spinner');
+    const results = $('#results');
+    const toast = $('#toast');
+
+    let selectedFile = null;
+
+    /* --- Drag & Drop --- */
+    ['dragenter', 'dragover'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('dragover'); }));
+    dropZone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) handleFile(ev.dataTransfer.files[0]); });
+    fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFile(fileInput.files[0]); });
+
+    function handleFile(file) {
+      if (!file.type.startsWith('image/')) { showToast('Please select an image file.'); return; }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = e => { preview.src = e.target.result; preview.style.display = 'block'; };
+      reader.readAsDataURL(file);
+      processBtn.disabled = false;
+    }
+
+    /* --- Process --- */
+    processBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      if (typeof stopAudio === 'function') stopAudio();
+      const fd = new FormData();
+      fd.append('image', selectedFile);
+      fd.append('language', $('#language').value);
+      fd.append('text_type', $('#textType').value);
+
+      spinner.classList.add('active');
+      processBtn.disabled = true;
+
+      try {
+        const res = await fetch('/process', { method: 'POST', body: fd });
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          const txt = await res.text();
+          showToast('Server returned an unexpected response. Check terminal for details.');
+          console.error('Non-JSON response:', txt);
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Processing failed.'); return; }
+
+        $('#origImg').src = data.original_image;
+        $('#procImg').src = data.processed_image;
+        $('#extractedText').textContent = data.extracted_text || '— No text detected —';
+        $('#translationText').textContent = data.translation || '— No translation available —';
+        $('#translitText').textContent = data.transliteration || '— No transliteration available —';
+
+        // Reset download buttons on new result
+        ['#dlExtractedAudio', '#dlTranslationAudio'].forEach(id => {
+          const el = $(id);
+          if (el) { el.style.display = 'none'; el.removeAttribute('href'); }
+        });
+        // Show text download buttons if we have content
+        const dlTextBtn = $('#dlExtractedText');
+        if (dlTextBtn) {
+          dlTextBtn.style.display = (data.extracted_text && !data.extracted_text.startsWith('—')) ? 'inline-flex' : 'none';
+        }
+        const dlTransTextBtn = $('#dlTranslationText');
+        if (dlTransTextBtn) {
+          dlTransTextBtn.style.display = (data.translation && !data.translation.startsWith('—') && !data.translation.startsWith('[')) ? 'inline-flex' : 'none';
+        }
+
+        // Show binarized image for palm-leaf pipeline
+        const binCard = $('#binCard');
+        const imagesRow = $('#imagesRow');
+        if (data.binarized_image) {
+          $('#binImg').src = data.binarized_image;
+          binCard.style.display = '';
+          imagesRow.classList.add('three-col');
+        } else {
+          binCard.style.display = 'none';
+          imagesRow.classList.remove('three-col');
+        }
+
+        results.style.display = 'block';
+        results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        showToast('Network error: ' + err.message);
+      } finally {
+        spinner.classList.remove('active');
+        processBtn.disabled = false;
+      }
+    });
+
+    function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 4000); }
+
+    /* ================================================================
+       Text-to-Speech (TTS) — Server-side gTTS with HTML5 Audio
+       ================================================================ */
+    const PLAY_ICON = '<svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>';
+    const PAUSE_ICON = '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
+    const LOAD_ICON = '<svg viewBox="0 0 24 24" class="tts-spin"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="42" stroke-linecap="round"/></svg>';
+
+    // Language dropdown value → gTTS language code
+    const GTTS_LANG_MAP = {
+      'telugu': 'te',
+      'sanskrit': 'hi',
+    };
+
+    let currentAudio = null;   // HTMLAudioElement
+    let currentTTSBtn = null;   // button element
+
+    function resetTTSBtn(btn) {
+      if (!btn) return;
+      btn.classList.remove('playing', 'loading');
+      btn.innerHTML = PLAY_ICON + ' Play';
+      btn.disabled = false;
+    }
+
+    function stopAudio() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
+      resetTTSBtn(currentTTSBtn);
+      currentTTSBtn = null;
+    }
+
+    /**
+     * Play or pause TTS for a given text block.
+     * @param {string} text      - text to speak
+     * @param {string} lang      - gTTS language code ('te', 'hi', 'en')
+     * @param {HTMLElement} btn  - the play/pause button
+     */
+    async function toggleTTS(text, lang, btn) {
+      // If same button is active → toggle pause / resume
+      if (currentTTSBtn === btn && currentAudio) {
+        if (currentAudio.paused) {
+          currentAudio.play();
+          btn.classList.add('playing');
+          btn.innerHTML = PAUSE_ICON + ' Pause';
+        } else {
+          currentAudio.pause();
+          btn.classList.remove('playing');
+          btn.innerHTML = PLAY_ICON + ' Resume';
+        }
+        return;
+      }
+
+      // Stop any other audio first
+      stopAudio();
+
+      if (!text || text.startsWith('—')) {
+        showToast('No text available to play.');
+        return;
+      }
+
+      // Show loading state
+      btn.classList.add('loading');
+      btn.innerHTML = LOAD_ICON + ' Loading…';
+      btn.disabled = true;
+      currentTTSBtn = btn;
+
+      try {
+        const res = await fetch('/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          showToast(data.error || 'TTS generation failed.');
+          resetTTSBtn(btn);
+          currentTTSBtn = null;
+          return;
+        }
+
+        const audio = new Audio(data.audio_url);
+        currentAudio = audio;
+
+        // Show the corresponding download button
+        if (btn === $('#ttsExtracted')) {
+          showDownloadBtn($('#dlExtractedAudio'), data.audio_url, 'original_audio.mp3');
+        } else if (btn === $('#ttsTranslation')) {
+          showDownloadBtn($('#dlTranslationAudio'), data.audio_url, 'translation_audio.mp3');
+        }
+
+        // Use a robust approach: try to play directly, handle loading
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        btn.classList.add('playing');
+        btn.innerHTML = PAUSE_ICON + ' Pause';
+
+        audio.play().catch(() => {
+          // If autoplay blocked, wait for user interaction
+          btn.classList.remove('playing');
+          btn.innerHTML = PLAY_ICON + ' Play';
+        });
+
+        audio.addEventListener('ended', () => {
+          resetTTSBtn(btn);
+          currentAudio = null;
+          currentTTSBtn = null;
+        });
+
+        audio.addEventListener('error', (e) => {
+          console.error('Audio error:', e);
+          showToast('Audio playback failed. Try again.');
+          resetTTSBtn(btn);
+          currentAudio = null;
+          currentTTSBtn = null;
+        });
+
+      } catch (err) {
+        showToast('TTS request failed: ' + err.message);
+        resetTTSBtn(btn);
+        currentTTSBtn = null;
+      }
+    }
+
+    /* --- Helper: show audio download button --- */
+    function showDownloadBtn(dlBtn, url, filename) {
+      if (!dlBtn) return;
+      dlBtn.href = url;
+      dlBtn.download = filename;
+      dlBtn.style.display = 'inline-flex';
+    }
+
+    /* --- Helper: download text as .txt file --- */
+    function downloadTextFile(text, filename) {
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* --- Wire up TTS buttons --- */
+    $('#ttsExtracted').addEventListener('click', () => {
+      const lang = GTTS_LANG_MAP[$('#language').value] || 'hi';
+      toggleTTS($('#extractedText').textContent, lang, $('#ttsExtracted'));
+    });
+
+    $('#ttsTranslation').addEventListener('click', () => {
+      toggleTTS($('#translationText').textContent, 'en', $('#ttsTranslation'));
+    });
+
+    /* --- Wire up text download --- */
+    $('#dlExtractedText').addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = $('#extractedText').textContent;
+      if (!text || text.startsWith('—')) {
+        showToast('No text available to download.');
+        return;
+      }
+      downloadTextFile(text, 'extracted_text.txt');
+    });
+
+    $('#dlTranslationText').addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = $('#translationText').textContent;
+      if (!text || text.startsWith('—')) {
+        showToast('No translation available to download.');
+        return;
+      }
+      downloadTextFile(text, 'translation_text.txt');
+    });
+  </script>
+</body>
+
+</html>
